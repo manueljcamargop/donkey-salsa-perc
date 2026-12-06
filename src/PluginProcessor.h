@@ -9,11 +9,12 @@
 namespace donkey
 {
 
-class DonKeySalsaAudioProcessor : public juce::AudioProcessor
+class DonKeySalsaAudioProcessor : public juce::AudioProcessor,
+                                  private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     DonKeySalsaAudioProcessor();
-    ~DonKeySalsaAudioProcessor() override = default;
+    ~DonKeySalsaAudioProcessor() override;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -33,10 +34,10 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 2.5; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return "Salsa Clasica"; }
+    int getNumPrograms() override { return kNumPresets; }
+    int getCurrentProgram() override { return activePresetIndex.load(std::memory_order_relaxed); }
+    void setCurrentProgram(int index) override;
+    const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String&) override {}
 
     void getStateInformation(juce::MemoryBlock& destData) override;
@@ -46,6 +47,10 @@ public:
     SamplerEngine& getSamplerEngine() { return samplerEngine; }
     const SamplerEngine& getSamplerEngine() const { return samplerEngine; }
 
+    void selectPreset(int presetIndex, bool resetPadControls = true);
+    int getActivePresetIndex() const { return activePresetIndex.load(std::memory_order_relaxed); }
+    uint32_t getPresetRevision() const { return presetRevision.load(std::memory_order_relaxed); }
+
     void triggerPadFromUI(int padIndex, float velocity01);
     void setGroovePlaying(bool shouldPlay);
     bool isGroovePlaying() const { return groovePlaying.load(std::memory_order_relaxed); }
@@ -54,20 +59,24 @@ public:
     void resetPadToDefault(int padIndex);
     void resetAllPadsToDefaults();
 
-    static juce::String getPadParamId(const char* padId, const char* suffix);
+    static juce::String getPadParamId(int padIndex, const char* suffix);
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
     void syncParametersToEngine();
+    void applyPresetDefaultsToParams(const std::vector<PadDef>& defs);
 
     juce::AudioProcessorValueTreeState apvts;
     SamplerEngine samplerEngine;
     GrooveSequencer grooveSequencer;
 
-    std::vector<PadDef> padDefs;
     std::array<std::atomic<float>, kNumTotalPads> uiPadTriggers;
     std::array<juce::String, kNumTotalPads> customSamplePaths;
     std::atomic<bool> groovePlaying { false };
+    std::atomic<int> activePresetIndex { 0 };
+    std::atomic<uint32_t> presetRevision { 1 };
+    bool suppressPresetListener = false;
 
     struct CachedPadAtomicPtrs
     {
@@ -79,6 +88,7 @@ private:
     };
 
     std::array<CachedPadAtomicPtrs, kNumTotalPads> padParamPtrs;
+    std::atomic<float>* kitPresetPtr = nullptr;
     std::atomic<float>* masterGainPtr = nullptr;
     std::atomic<float>* punchPtr = nullptr;
     std::atomic<float>* reverbMixPtr = nullptr;

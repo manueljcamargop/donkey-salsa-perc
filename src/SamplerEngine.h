@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace donkey
@@ -55,6 +56,9 @@ public:
     SamplerEngine();
 
     void loadEmbeddedSamples();
+    void applyPreset(KitPreset preset, bool clearCustomSamples = true);
+    KitPreset getActivePreset() const { return activePreset; }
+
     bool loadCustomSampleForPad(int padIndex, const juce::File& file, juce::String& errorOut);
     bool resetPadToDefaultSamples(int padIndex);
 
@@ -83,7 +87,7 @@ public:
     float getMasterPeakLeft() const { return peakLeft.load(std::memory_order_relaxed); }
     float getMasterPeakRight() const { return peakRight.load(std::memory_order_relaxed); }
 
-    const std::vector<PadDef>& getPadDefinitions() const { return padDefs; }
+    std::vector<PadDef> getPadDefinitions() const;
 
 private:
     struct PadSlot
@@ -95,6 +99,12 @@ private:
         juce::String customSampleName;
         int rrCursor = 0;
         PadParams params;
+    };
+
+    struct PresetBankEntry
+    {
+        PadDef def;
+        std::vector<VelocityLayer> layers;
     };
 
     struct Voice
@@ -127,14 +137,15 @@ private:
     SampleAssetPtr decodeWavMemory(const void* data, size_t sizeBytes, const juce::String& name);
     SampleAssetPtr decodeAudioFile(const juce::File& file, juce::String& errorOut);
     SampleAssetPtr selectSampleForPad(PadSlot& slot, int velocity127);
+    void applyPresetLocked(KitPreset preset, bool clearCustomSamples);
 
-    std::vector<PadDef> padDefs;
+    KitPreset activePreset = KitPreset::SalsaFullKit;
+    std::array<std::vector<PresetBankEntry>, kNumPresets> presetBanks;
     std::array<PadSlot, kNumTotalPads> pads;
     std::array<Voice, kMaxVoices> voices;
 
-    // Keeps replaced assets alive off the audio thread to guarantee zero deallocation on audio thread.
     std::vector<SampleAssetPtr> retainedAssets;
-    juce::SpinLock sampleLock;
+    mutable juce::SpinLock sampleLock;
 
     MasterParams masterParams;
     double currentSampleRate = 44100.0;
@@ -144,7 +155,6 @@ private:
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbSpec;
 
-    // 1-pole tilt/tone state per channel
     float toneLpL = 0.0f;
     float toneLpR = 0.0f;
 

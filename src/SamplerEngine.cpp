@@ -18,7 +18,6 @@ inline float dbToGain(float db)
 
 inline float softLimit(float x)
 {
-    // Smooth saturation ceiling around ~0.96 (-0.35 dBFS) while staying linear below ~0.7
     const float absX = std::abs(x);
     if (absX <= 0.7f)
         return x;
@@ -31,16 +30,16 @@ inline float softLimit(float x)
 SamplerEngine::SamplerEngine()
 {
     formatManager.registerBasicFormats();
-    padDefs = getDefaultPadDefinitions();
+    const auto defs = getPresetPadDefinitions(KitPreset::SalsaFullKit);
 
-    for (size_t i = 0; i < padDefs.size() && i < static_cast<size_t>(kNumTotalPads); ++i)
+    for (size_t i = 0; i < defs.size() && i < static_cast<size_t>(kNumTotalPads); ++i)
     {
-        pads[i].def = padDefs[i];
-        pads[i].params.gainDb = padDefs[i].defaultGainDb;
-        pads[i].params.pan = padDefs[i].defaultPan;
-        pads[i].params.tuneSemitones = padDefs[i].defaultPitchSemitones;
-        pads[i].params.decay = padDefs[i].defaultDecay;
-        pads[i].params.reverbSend = padDefs[i].defaultReverbSend;
+        pads[i].def = defs[i];
+        pads[i].params.gainDb = defs[i].defaultGainDb;
+        pads[i].params.pan = defs[i].defaultPan;
+        pads[i].params.tuneSemitones = defs[i].defaultPitchSemitones;
+        pads[i].params.decay = defs[i].defaultDecay;
+        pads[i].params.reverbSend = defs[i].defaultReverbSend;
     }
 
     for (auto& act : padActivities)
@@ -79,7 +78,7 @@ SampleAssetPtr SamplerEngine::decodeWavMemory(const void* data, size_t sizeBytes
         asset->buffer.copyFrom(1, 0, raw, 1, 0, numSamples);
     }
 
-    // Trim leading silence so rhythmic hits (guiro, maracas, cascara, rim) lock tightly to the grid
+    // Trim leading silence so rhythmic hits lock tightly to the grid
     const float peak = asset->buffer.getMagnitude(0, numSamples);
     if (peak > 1e-5f)
     {
@@ -124,7 +123,6 @@ SampleAssetPtr SamplerEngine::decodeAudioFile(const juce::File& file, juce::Stri
         return {};
     }
 
-    // Cap custom percussion hits at 12 seconds to keep memory predictable
     const int maxSamples = static_cast<int>(std::min<juce::int64>(
         reader->lengthInSamples,
         static_cast<juce::int64>(reader->sampleRate * 12.0)));
@@ -170,44 +168,105 @@ void SamplerEngine::loadEmbeddedSamples()
         }
     }
 
+    // Cache normalized layers once per unique (filename, targetPeak) key
+    std::unordered_map<std::string, SampleAssetPtr> normalizedCache;
+
     const juce::SpinLock::ScopedLockType lock(sampleLock);
-    for (int p = 0; p < kNumTotalPads; ++p)
+    for (int pIdx = 0; pIdx < kNumPresets; ++pIdx)
     {
-        auto& slot = pads[static_cast<size_t>(p)];
-        slot.defaultLayers.clear();
+        auto& bank = presetBanks[static_cast<size_t>(pIdx)];
+        bank.clear();
+        const auto defs = getPresetPadDefinitions(static_cast<KitPreset>(pIdx));
 
-        const int numLayers = static_cast<int>(slot.def.layers.size());
-        for (int layerIdx = 0; layerIdx < numLayers; ++layerIdx)
+        for (const auto& def : defs)
         {
-            const auto& layerDef = slot.def.layers[static_cast<size_t>(layerIdx)];
-            const float targetPeak = (numLayers <= 1)
-                ? 0.78f
-                : (0.40f + 0.48f * (static_cast<float>(layerIdx) / static_cast<float>(numLayers - 1)));
+            PresetBankEntry entry;
+            entry.def = def;
 
-            VelocityLayer vl;
-            vl.minVelocity = layerDef.minVelocity;
-            vl.maxVelocity = layerDef.maxVelocity;
-            for (const char* fn : layerDef.filenames)
+            const int numLayers = static_cast<int>(def.layers.size());
+            for (int layerIdx = 0; layerIdx < numLayers; ++layerIdx)
             {
-                auto it = decodedCache.find(fn);
-                if (it != decodedCache.end() && it->second != nullptr)
+                const auto& layerDef = def.layers[static_cast<size_t>(layerIdx)];
+                const float targetPeak = (numLayers <= 1)
+                    ? 0.78f
+                    : (0.40f + 0.48f * (static_cast<float>(layerIdx) / static_cast<float>(numLayers - 1)));
+                const int peakKey = static_cast<int>(std::round(targetPeak * 100.0f));
+
+                VelocityLayer vl;
+                vl.minVelocity = layerDef.minVelocity;
+                vl.maxVelocity = layerDef.maxVelocity;
+                for (const char* fn : layerDef.filenames)
                 {
-                    auto normalized = std::make_shared<SampleAsset>(*it->second);
-                    const float currentPeak = normalized->buffer.getMagnitude(0, normalized->buffer.getNumSamples());
-                    if (currentPeak > 1e-5f)
-                        normalized->buffer.applyGain(targetPeak / currentPeak);
+                    const std::string cacheKey = std::string(fn) + "#" + std::to_string(peakKey);
+                    auto normIt = normalizedCache.find(cacheKey);
+                    if (normIt != normalizedCache.end())
+                    {
+                        vl.roundRobins.push_back(normIt->second);
+                        continue;
+                    }
 
-                    retainedAssets.push_back(normalized);
-                    vl.roundRobins.push_back(std::move(normalized));
+                    auto rawIt = decodedCache.find(fn);
+                    if (rawIt != decodedCache.end() && rawIt->second != nullptr)
+                    {
+                        auto normalized = std::make_shared<SampleAsset>(*rawIt->second);
+                        const float currentPeak = normalized->buffer.getMagnitude(0, normalized->buffer.getNumSamples());
+                        if (currentPeak > 1e-5f)
+                            normalized->buffer.applyGain(targetPeak / currentPeak);
+
+                        retainedAssets.push_back(normalized);
+                        normalizedCache[cacheKey] = normalized;
+                        vl.roundRobins.push_back(std::move(normalized));
+                    }
                 }
+                if (!vl.roundRobins.empty())
+                    entry.layers.push_back(std::move(vl));
             }
-            if (!vl.roundRobins.empty())
-                slot.defaultLayers.push_back(std::move(vl));
+            bank.push_back(std::move(entry));
         }
-
-        if (!slot.usingCustomSample)
-            slot.activeLayers = slot.defaultLayers;
     }
+
+    applyPresetLocked(activePreset, false);
+}
+
+void SamplerEngine::applyPreset(KitPreset preset, bool clearCustomSamples)
+{
+    const juce::SpinLock::ScopedLockType lock(sampleLock);
+    applyPresetLocked(preset, clearCustomSamples);
+}
+
+void SamplerEngine::applyPresetLocked(KitPreset preset, bool clearCustomSamples)
+{
+    const int idx = juce::jlimit(0, kNumPresets - 1, static_cast<int>(preset));
+
+    activePreset = static_cast<KitPreset>(idx);
+    const auto& bank = presetBanks[static_cast<size_t>(idx)];
+    if (bank.empty())
+        return;
+
+    for (size_t i = 0; i < bank.size() && i < static_cast<size_t>(kNumTotalPads); ++i)
+    {
+        auto& slot = pads[i];
+        slot.def = bank[i].def;
+        slot.defaultLayers = bank[i].layers;
+        slot.rrCursor = 0;
+
+        if (clearCustomSamples || !slot.usingCustomSample)
+        {
+            slot.activeLayers = slot.defaultLayers;
+            slot.usingCustomSample = false;
+            slot.customSampleName.clear();
+        }
+    }
+}
+
+std::vector<PadDef> SamplerEngine::getPadDefinitions() const
+{
+    const juce::SpinLock::ScopedLockType lock(sampleLock);
+    std::vector<PadDef> out;
+    out.reserve(kNumTotalPads);
+    for (const auto& slot : pads)
+        out.push_back(slot.def);
+    return out;
 }
 
 bool SamplerEngine::loadCustomSampleForPad(int padIndex, const juce::File& file, juce::String& errorOut)
@@ -392,7 +451,6 @@ void SamplerEngine::triggerPad(int padIndex, float velocity01, int sampleOffset)
     if (!chosenAsset || chosenAsset->buffer.getNumSamples() < 2)
         return;
 
-    // Choke any active voice belonging to the same choke group (e.g., slap chokes open conga)
     if (defCopy.chokeGroup > 0)
     {
         const float chokeStep = 1.0f / static_cast<float>(std::max(16.0, currentSampleRate * 0.012));
@@ -406,7 +464,6 @@ void SamplerEngine::triggerPad(int padIndex, float velocity01, int sampleOffset)
         }
     }
 
-    // Find a free voice or steal the oldest/quietest one
     Voice* targetVoice = nullptr;
     int oldestAge = -1;
     for (auto& v : voices)
@@ -426,11 +483,9 @@ void SamplerEngine::triggerPad(int padIndex, float velocity01, int sampleOffset)
     if (targetVoice == nullptr)
         return;
 
-    // Velocity curve: gentle musical response (0.28..1.0)
     const float velGain = 0.25f + 0.75f * std::pow(velClamped, 1.15f);
     const float totalGain = velGain * dbToGain(padP.gainDb);
 
-    // Equal-power pan law
     const float pan01 = (juce::jlimit(-1.0f, 1.0f, padP.pan) + 1.0f) * 0.5f;
     const float angle = pan01 * (kPiOver4 * 2.0f);
     const float panL = std::cos(angle);
@@ -439,12 +494,10 @@ void SamplerEngine::triggerPad(int padIndex, float velocity01, int sampleOffset)
     const double pitchRatio = std::pow(2.0, static_cast<double>(padP.tuneSemitones) / 12.0);
     const double srRatio = chosenAsset->sampleRate / currentSampleRate;
 
-    // Decay multiplier after 18 ms transient hold
     const float decayClamped = juce::jlimit(0.08f, 1.0f, padP.decay);
     float decayPerSample = 1.0f;
     if (decayClamped < 0.995f)
     {
-        // Map 0.08..0.995 to ~45ms..2.5s decay time constant
         const float decaySeconds = 0.045f + 2.45f * std::pow(decayClamped, 2.2f);
         decayPerSample = std::exp(-4.5f / static_cast<float>(decaySeconds * currentSampleRate));
     }
@@ -513,7 +566,6 @@ void SamplerEngine::process(juce::AudioBuffer<float>& outputBuffer,
     float* revL = reverbBuffer.getWritePointer(0);
     float* revR = reverbBuffer.getWritePointer(1);
 
-    // 1-pole HPF coefficient for Cascara shell (~340 Hz)
     const float cascaraR = std::exp(-2.0f * 3.14159265f * 340.0f / static_cast<float>(currentSampleRate));
 
     for (auto& v : voices)
@@ -560,7 +612,6 @@ void SamplerEngine::process(juce::AudioBuffer<float>& outputBuffer,
             }
             else if (v.slapBoost && v.ageSamples < static_cast<int>(currentSampleRate * 0.035))
             {
-                // Crisp transient snap on Conga/Quinto slaps
                 const float diffL = sL - v.prevInL;
                 const float diffR = sR - v.prevInR;
                 v.prevInL = sL;
@@ -604,7 +655,6 @@ void SamplerEngine::process(juce::AudioBuffer<float>& outputBuffer,
         }
     }
 
-    // Room reverb processing
     if (masterParams.reverbMix > 0.001f)
     {
         juce::dsp::AudioBlock<float> revBlock(reverbBuffer.getArrayOfWritePointers(), 2, static_cast<size_t>(numSamples));
@@ -620,7 +670,6 @@ void SamplerEngine::process(juce::AudioBuffer<float>& outputBuffer,
         }
     }
 
-    // Master Punch (analog warmth), Tone (1-pole tilt), Master Gain, and Soft Limiter
     const float masterGain = dbToGain(masterParams.masterGainDb);
     const float drive = 1.0f + masterParams.punch * 1.85f;
     const float driveNorm = 1.0f / std::tanh(drive);
@@ -649,7 +698,6 @@ void SamplerEngine::process(juce::AudioBuffer<float>& outputBuffer,
             toneLpR = toneCoeff * toneLpR + (1.0f - toneCoeff) * r;
             const float hiL = l - toneLpL;
             const float hiR = r - toneLpR;
-            // Positive tone boosts highs and slightly tightens lows; negative warms lows
             l = l + toneAmt * (0.45f * hiL - 0.25f * toneLpL);
             r = r + toneAmt * (0.45f * hiR - 0.25f * toneLpR);
         }

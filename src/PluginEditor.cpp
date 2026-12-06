@@ -11,6 +11,12 @@ SalsaPadComponent::SalsaPadComponent(int idx, const PadDef& def)
     setRepaintsOnMouseActivity(true);
 }
 
+void SalsaPadComponent::setPadDefinition(const PadDef& def)
+{
+    padDef = def;
+    repaint();
+}
+
 void SalsaPadComponent::setSelected(bool shouldBeSelected)
 {
     if (selected != shouldBeSelected)
@@ -48,7 +54,6 @@ void SalsaPadComponent::setCustomSampleLabel(const juce::String& name)
 
 void SalsaPadComponent::mouseDown(const juce::MouseEvent& e)
 {
-    // Click lower/center = louder, very top = softer (subtle dynamic feel)
     const float yRatio = 1.0f - juce::jlimit(0.0f, 1.0f, static_cast<float>(e.y) / static_cast<float>(std::max(1, getHeight())));
     const float velocity = juce::jlimit(0.45f, 1.0f, 0.95f - yRatio * 0.42f);
     triggerFlash(velocity);
@@ -69,12 +74,10 @@ void SalsaPadComponent::paint(juce::Graphics& g)
     g.setColour(bg);
     g.fillRoundedRectangle(bounds, 8.0f);
 
-    // Top section accent stripe
     auto stripe = bounds.withHeight(4.0f).reduced(6.0f, 0.0f);
     g.setColour(accent.withAlpha(0.85f + 0.15f * flashLevel));
     g.fillRoundedRectangle(stripe, 2.0f);
 
-    // Border (highlighted when selected or flashing)
     if (selected)
     {
         g.setColour(palette::brassGold);
@@ -89,7 +92,6 @@ void SalsaPadComponent::paint(juce::Graphics& g)
     const bool compact = getHeight() < 70;
     auto inner = bounds.reduced(8.0f, compact ? 5.0f : 8.0f);
 
-    // Top row: note badge & choke group badge
     auto topRow = inner.removeFromTop(compact ? 14.0f : 16.0f);
     g.setColour(palette::textMuted);
     g.setFont(juce::Font(juce::FontOptions(compact ? 10.0f : 10.5f, juce::Font::bold)));
@@ -101,12 +103,10 @@ void SalsaPadComponent::paint(juce::Graphics& g)
         g.drawText("M" + juce::String(padDef.chokeGroup), topRow, juce::Justification::centredRight, false);
     }
 
-    // Center: Pad name
     g.setColour(palette::textPrimary);
-    g.setFont(juce::Font(juce::FontOptions(compact ? 12.5f : 14.5f, juce::Font::bold)));
+    g.setFont(juce::Font(juce::FontOptions(compact ? 12.5f : 14.0f, juce::Font::bold)));
     g.drawFittedText(padDef.displayName, inner.toNearestInt(), juce::Justification::centredLeft, 2);
 
-    // Bottom custom indicator if swapped
     if (customLabel.isNotEmpty() && !compact)
     {
         auto bot = inner.removeFromBottom(13.0f);
@@ -180,11 +180,27 @@ void DonKeySalsaAudioProcessorEditor::RotaryKnob::layout(juce::Rectangle<int> ar
 DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudioProcessor& p)
     : AudioProcessorEditor(&p),
       audioProcessor(p),
-      padDefs(p.getSamplerEngine().getPadDefinitions())
+      padDefs(p.getSamplerEngine().getPadDefinitions()),
+      lastPresetRevision(p.getPresetRevision())
 {
     setLookAndFeel(&lookAndFeel);
 
-    // Header: Groove button, pattern selector, BPM, MIDI map, Meter
+    // Preset selector
+    presetLabel.setText("PRESET", juce::dontSendNotification);
+    presetLabel.setColour(juce::Label::textColourId, palette::brassGold);
+    presetLabel.setFont(juce::Font(juce::FontOptions(11.5f, juce::Font::bold)));
+    addAndMakeVisible(presetLabel);
+
+    juce::StringArray presetItems;
+    for (const char* name : getPresetNames())
+        presetItems.add(name);
+    presetCombo.addItemList(presetItems, 1);
+    presetCombo.setColour(juce::ComboBox::outlineColourId, palette::brassGold.withAlpha(0.65f));
+    addAndMakeVisible(presetCombo);
+    presetAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+        audioProcessor.getAPVTS(), "kit_preset", presetCombo);
+
+    // Groove controls
     grooveButton.setClickingTogglesState(true);
     grooveButton.setToggleState(audioProcessor.isGroovePlaying(), juce::dontSendNotification);
     grooveButton.setColour(juce::TextButton::buttonOnColourId, palette::congaOrange);
@@ -285,11 +301,12 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
     masterReverbSizeKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         apvts, "reverb_size", masterReverbSizeKnob.slider);
 
+    syncFromPresetRevision();
     selectPad(0);
 
     setResizable(true, true);
-    setResizeLimits(840, 560, 1280, 860);
-    setSize(960, 640);
+    setResizeLimits(860, 580, 1280, 860);
+    setSize(980, 660);
 
     startTimerHz(30);
 }
@@ -300,37 +317,58 @@ DonKeySalsaAudioProcessorEditor::~DonKeySalsaAudioProcessorEditor()
     setLookAndFeel(nullptr);
 }
 
+void DonKeySalsaAudioProcessorEditor::syncFromPresetRevision()
+{
+    lastPresetRevision = audioProcessor.getPresetRevision();
+    padDefs = audioProcessor.getSamplerEngine().getPadDefinitions();
+
+    const auto& engine = audioProcessor.getSamplerEngine();
+    for (int i = 0; i < kNumTotalPads; ++i)
+    {
+        padComponents[static_cast<size_t>(i)]->setPadDefinition(padDefs[static_cast<size_t>(i)]);
+        padComponents[static_cast<size_t>(i)]->setCustomSampleLabel(
+            engine.hasCustomSample(i) ? engine.getCustomSampleName(i) : juce::String());
+    }
+
+    const bool isFullKit = (audioProcessor.getActivePresetIndex() == static_cast<int>(KitPreset::SalsaFullKit));
+    grooveCombo.setEnabled(isFullKit);
+    grooveCombo.setAlpha(isFullKit ? 1.0f : 0.45f);
+
+    refreshInspectorInfo();
+}
+
 void DonKeySalsaAudioProcessorEditor::selectPad(int padIndex)
 {
     selectedPadIndex = juce::jlimit(0, kNumTotalPads - 1, padIndex);
     for (int i = 0; i < kNumTotalPads; ++i)
         padComponents[static_cast<size_t>(i)]->setSelected(i == selectedPadIndex);
 
-    // Rebind inspector attachments to the selected pad's parameters
     padTuneKnob.attachment.reset();
     padGainKnob.attachment.reset();
     padPanKnob.attachment.reset();
     padDecayKnob.attachment.reset();
     padReverbKnob.attachment.reset();
 
-    const char* id = padDefs[static_cast<size_t>(selectedPadIndex)].id;
     auto& apvts = audioProcessor.getAPVTS();
     padTuneKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        apvts, DonKeySalsaAudioProcessor::getPadParamId(id, "tune"), padTuneKnob.slider);
+        apvts, DonKeySalsaAudioProcessor::getPadParamId(selectedPadIndex, "tune"), padTuneKnob.slider);
     padGainKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        apvts, DonKeySalsaAudioProcessor::getPadParamId(id, "gain"), padGainKnob.slider);
+        apvts, DonKeySalsaAudioProcessor::getPadParamId(selectedPadIndex, "gain"), padGainKnob.slider);
     padPanKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        apvts, DonKeySalsaAudioProcessor::getPadParamId(id, "pan"), padPanKnob.slider);
+        apvts, DonKeySalsaAudioProcessor::getPadParamId(selectedPadIndex, "pan"), padPanKnob.slider);
     padDecayKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        apvts, DonKeySalsaAudioProcessor::getPadParamId(id, "decay"), padDecayKnob.slider);
+        apvts, DonKeySalsaAudioProcessor::getPadParamId(selectedPadIndex, "decay"), padDecayKnob.slider);
     padReverbKnob.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        apvts, DonKeySalsaAudioProcessor::getPadParamId(id, "rev"), padReverbKnob.slider);
+        apvts, DonKeySalsaAudioProcessor::getPadParamId(selectedPadIndex, "rev"), padReverbKnob.slider);
 
     refreshInspectorInfo();
 }
 
 void DonKeySalsaAudioProcessorEditor::refreshInspectorInfo()
 {
+    if (selectedPadIndex < 0 || selectedPadIndex >= static_cast<int>(padDefs.size()))
+        return;
+
     const auto& def = padDefs[static_cast<size_t>(selectedPadIndex)];
     const auto& engine = audioProcessor.getSamplerEngine();
 
@@ -384,6 +422,9 @@ void DonKeySalsaAudioProcessorEditor::openCustomSampleChooser()
 
 void DonKeySalsaAudioProcessorEditor::timerCallback()
 {
+    if (audioProcessor.getPresetRevision() != lastPresetRevision)
+        syncFromPresetRevision();
+
     auto& engine = audioProcessor.getSamplerEngine();
     for (int i = 0; i < kNumTotalPads; ++i)
     {
@@ -402,9 +443,8 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     g.fillAll(palette::bgDark);
 
     const auto bounds = getLocalBounds();
-    auto header = bounds.withHeight(66);
+    auto header = bounds.withHeight(86);
 
-    // Header gradient & separator
     juce::ColourGradient hdrGrad(palette::panelBg.brighter(0.06f), 0.0f, 0.0f,
                                  palette::bgDark, 0.0f, static_cast<float>(header.getBottom()), false);
     g.setGradientFill(hdrGrad);
@@ -414,27 +454,27 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
                static_cast<float>(getWidth()), static_cast<float>(header.getBottom()), 1.0f);
 
     // Brand Badge: DON KEY PLUGINS
-    auto badge = juce::Rectangle<float>(14.0f, 12.0f, 102.0f, 42.0f);
+    auto badge = juce::Rectangle<float>(14.0f, 12.0f, 102.0f, 40.0f);
     g.setColour(palette::brassGold);
     g.fillRoundedRectangle(badge, 6.0f);
     g.setColour(palette::bgDark);
     g.setFont(juce::Font(juce::FontOptions(13.0f, juce::Font::bold)));
-    g.drawText("DON KEY", badge.withTrimmedBottom(14.0f), juce::Justification::centred, false);
+    g.drawText("DON KEY", badge.withTrimmedBottom(13.0f), juce::Justification::centred, false);
     g.setFont(juce::Font(juce::FontOptions(9.5f, juce::Font::bold)));
-    g.drawText("PLUGINS", badge.withTrimmedTop(20.0f), juce::Justification::centred, false);
+    g.drawText("PLUGINS", badge.withTrimmedTop(19.0f), juce::Justification::centred, false);
 
     // Plugin Title
     g.setColour(palette::textPrimary);
     g.setFont(juce::Font(juce::FontOptions(20.0f, juce::Font::bold)));
-    g.drawText("SALSA PERC", 128, 12, 170, 24, juce::Justification::centredLeft, false);
+    g.drawText("SALSA PERC", 128, 12, 160, 24, juce::Justification::centredLeft, false);
 
     g.setColour(palette::textMuted);
     g.setFont(juce::Font(juce::FontOptions(10.5f)));
-    g.drawText("Congas  •  Timbales  •  Bongo  •  Campana", 128, 36, 230, 16, juce::Justification::centredLeft, false);
+    g.drawText("Congas  •  Bongo  •  Timbales  •  Campana", 128, 36, 235, 16, juce::Justification::centredLeft, false);
 
     // Right sidebar panel backgrounds
     const int sidebarW = 296;
-    auto sidebar = getLocalBounds().withTrimmedTop(74).withTrimmedBottom(26).removeFromRight(sidebarW).reduced(10, 4);
+    auto sidebar = getLocalBounds().withTrimmedTop(92).withTrimmedBottom(26).removeFromRight(sidebarW).reduced(10, 4);
     const int inspectorH = static_cast<int>(sidebar.getHeight() * 0.56f);
     auto inspectorBox = sidebar.removeFromTop(inspectorH);
     sidebar.removeFromTop(8);
@@ -461,24 +501,30 @@ void DonKeySalsaAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
 
-    // Header layout
-    auto header = area.removeFromTop(66).reduced(12, 12);
-    header.removeFromLeft(348); // Brand + Title area
+    // 2-row clean header (86 px)
+    auto header = area.removeFromTop(86).reduced(12, 8);
+    auto topRow = header.removeFromTop(38);
+    header.removeFromTop(4);
+    auto botRow = header;
 
-    outputMeter.setBounds(header.removeFromRight(72).reduced(0, 6));
-    header.removeFromRight(8);
+    // Top row: Brand/Title on left, Preset + MIDI + Meter on right
+    topRow.removeFromLeft(362);
+    outputMeter.setBounds(topRow.removeFromRight(76).reduced(0, 6));
+    topRow.removeFromRight(10);
+    midiModeCombo.setBounds(topRow.removeFromRight(130).reduced(0, 5));
+    midiModeLabel.setBounds(topRow.removeFromRight(34).reduced(0, 5));
+    topRow.removeFromRight(12);
 
-    midiModeCombo.setBounds(header.removeFromRight(124).reduced(0, 6));
-    midiModeLabel.setBounds(header.removeFromRight(34).reduced(0, 6));
-    header.removeFromRight(10);
+    presetLabel.setBounds(topRow.removeFromLeft(54).reduced(0, 5));
+    presetCombo.setBounds(topRow.reduced(0, 5));
 
-    bpmSlider.setBounds(header.removeFromRight(126).reduced(0, 6));
-    bpmLabel.setBounds(header.removeFromRight(30).reduced(0, 6));
-    header.removeFromRight(6);
-
-    grooveCombo.setBounds(header.removeFromRight(124).reduced(0, 6));
-    header.removeFromRight(6);
-    grooveButton.setBounds(header.removeFromRight(68).reduced(0, 6));
+    // Second row: Groove audition bar
+    grooveButton.setBounds(botRow.removeFromLeft(82).reduced(0, 2));
+    botRow.removeFromLeft(8);
+    grooveCombo.setBounds(botRow.removeFromLeft(160).reduced(0, 2));
+    botRow.removeFromLeft(12);
+    bpmLabel.setBounds(botRow.removeFromLeft(32).reduced(0, 2));
+    bpmSlider.setBounds(botRow.removeFromLeft(170).reduced(0, 2));
 
     // Footer
     area.removeFromBottom(24);
@@ -499,7 +545,6 @@ void DonKeySalsaAudioProcessorEditor::resized()
     resetPadButton.setBounds(inspButtons);
     inspectorArea.removeFromBottom(6);
 
-    // 2 rows of knobs in inspector (3 on top, 2 on bottom)
     auto inspRow1 = inspectorArea.removeFromTop(inspectorArea.getHeight() / 2);
     const int w3 = inspRow1.getWidth() / 3;
     padTuneKnob.layout(inspRow1.removeFromLeft(w3));

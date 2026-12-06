@@ -17,7 +17,7 @@ enum class GroovePattern : int
 class GrooveSequencer
 {
 public:
-    static constexpr int kNumSteps = 32; // 2 bars of 16th-notes (8th-note salsa grid on even steps)
+    static constexpr int kNumSteps = 32; // 2 bars of 16th-notes
 
     GrooveSequencer();
 
@@ -30,11 +30,11 @@ public:
     void setPattern(GroovePattern pattern);
     GroovePattern getPattern() const { return currentPattern; }
 
+    void setKitPreset(KitPreset preset);
+
     void setBpm(double bpm);
     double getBpm() const { return currentBpm; }
 
-    // Advances the internal clock by numSamples and triggers hits on SamplerEngine
-    // at exact sample offsets.
     void process(SamplerEngine& engine, int numSamples);
 
 private:
@@ -50,12 +50,18 @@ private:
     double sampleRate = 44100.0;
     bool playing = false;
     GroovePattern currentPattern = GroovePattern::TumbaoClasico;
+    KitPreset currentPreset = KitPreset::SalsaFullKit;
     double currentBpm = 178.0;
 
     int currentStep = 0;
     double samplesUntilNextStep = 0.0;
 
-    std::array<std::vector<StepHit>, 3> patterns;
+    // 3 full-kit patterns + 4 instrument-solo patterns
+    std::array<std::vector<StepHit>, 3> fullKitPatterns;
+    std::vector<StepHit> soloCongasPattern;
+    std::vector<StepHit> soloBongoPattern;
+    std::vector<StepHit> soloTimbalesPattern;
+    std::vector<StepHit> soloCampanasPattern;
 };
 
 } // namespace donkey

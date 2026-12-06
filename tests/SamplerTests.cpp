@@ -27,25 +27,7 @@ float computeRms(const juce::AudioBuffer<float>& buf)
     return static_cast<float>(std::sqrt(sumSq / std::max(1, n * chs)));
 }
 
-void testAllEmbeddedSamplesLoad()
-{
-    SamplerEngine engine;
-    engine.loadEmbeddedSamples();
-
-    for (int i = 0; i < kNumTotalPads; ++i)
-    {
-        const bool loaded = engine.isPadLoaded(i);
-        const int count = engine.getLoadedSampleCountForPad(i);
-        if (!loaded || count <= 0)
-        {
-            std::cerr << "FAIL: Pad " << i << " did not load embedded CC0 samples.\n";
-            std::abort();
-        }
-    }
-    std::cout << "[PASS] All " << kNumTotalPads << " pads loaded embedded CC0 samples.\n";
-}
-
-void testMidiMappingAndRendering()
+void testAllPresetsAndSamples()
 {
     SamplerEngine engine;
     engine.loadEmbeddedSamples();
@@ -55,14 +37,58 @@ void testMidiMappingAndRendering()
     mp.midiMode = MidiMappingMode::Dual;
     engine.setMasterParams(mp);
 
-    assert(engine.findPadForMidiNote(36) == 0);  // Quinto Open (Pad)
-    assert(engine.findPadForMidiNote(63) == 0);  // Quinto Open (GM Open Hi Conga)
-    assert(engine.findPadForMidiNote(44) == 8);  // Timbal Macho (Pad)
-    assert(engine.findPadForMidiNote(65) == 8);  // Timbal Macho (GM Hi Timbale)
-    assert(engine.findPadForMidiNote(56) == 12); // Campana Mambo (GM Cowbell)
-    assert(engine.findPadForMidiNote(75) == 14); // Clave (GM Claves)
+    const auto presetNames = getPresetNames();
+    for (int pIdx = 0; pIdx < kNumPresets; ++pIdx)
+    {
+        const auto preset = static_cast<KitPreset>(pIdx);
+        engine.applyPreset(preset, true);
 
-    // Verify PadsOnly vs GM Latin isolation
+        const auto defs = engine.getPadDefinitions();
+        assert(static_cast<int>(defs.size()) == kNumTotalPads);
+
+        for (int i = 0; i < kNumTotalPads; ++i)
+        {
+            assert(engine.isPadLoaded(i));
+            assert(engine.getLoadedSampleCountForPad(i) > 0);
+
+            engine.reset();
+            juce::AudioBuffer<float> buf(2, 2048);
+            juce::MidiBuffer midi;
+            engine.triggerPad(i, 0.9f, 0);
+            engine.process(buf, midi, 2048);
+            const float rms = computeRms(buf);
+            if (rms <= 0.0005f)
+            {
+                std::cerr << "FAIL: Preset '" << presetNames[static_cast<size_t>(pIdx)]
+                          << "' Pad " << i << " (" << defs[static_cast<size_t>(i)].displayName
+                          << ") rendered silent audio (rms=" << rms << ")\n";
+                std::abort();
+            }
+        }
+    }
+
+    std::cout << "[PASS] All " << kNumPresets << " presets x " << kNumTotalPads
+              << " pads loaded CC0 samples and rendered valid audio.\n";
+}
+
+void testMidiMappingModes()
+{
+    SamplerEngine engine;
+    engine.loadEmbeddedSamples();
+    engine.applyPreset(KitPreset::SalsaFullKit, true);
+    engine.prepare(44100.0, 512);
+
+    MasterParams mp;
+    mp.midiMode = MidiMappingMode::Dual;
+    engine.setMasterParams(mp);
+
+    assert(engine.findPadForMidiNote(36) == 0);
+    assert(engine.findPadForMidiNote(63) == 0);
+    assert(engine.findPadForMidiNote(44) == 8);
+    assert(engine.findPadForMidiNote(65) == 8);
+    assert(engine.findPadForMidiNote(56) == 12);
+    assert(engine.findPadForMidiNote(75) == 14);
+
     mp.midiMode = MidiMappingMode::PadsOnly;
     engine.setMasterParams(mp);
     assert(engine.findPadForMidiNote(36) == 0);
@@ -73,25 +99,7 @@ void testMidiMappingAndRendering()
     assert(engine.findPadForMidiNote(36) == -1);
     assert(engine.findPadForMidiNote(63) == 0);
 
-    // Render every pad individually and confirm non-silent finite output
-    mp.midiMode = MidiMappingMode::Dual;
-    engine.setMasterParams(mp);
-
-    for (int p = 0; p < kNumTotalPads; ++p)
-    {
-        engine.reset();
-        juce::AudioBuffer<float> buf(2, 2048);
-        juce::MidiBuffer midi;
-        engine.triggerPad(p, 0.9f, 0);
-        engine.process(buf, midi, 2048);
-        const float rms = computeRms(buf);
-        if (rms <= 0.0005f)
-        {
-            std::cerr << "FAIL: Pad " << p << " rendered silent audio (rms=" << rms << ")\n";
-            std::abort();
-        }
-    }
-    std::cout << "[PASS] All " << kNumTotalPads << " pads render valid, non-clipping audio.\n";
+    std::cout << "[PASS] MIDI mapping modes (Dual / PadsOnly / GmLatin) behave as expected.\n";
 }
 
 void testChokeGroupSilencesOpenConga()
@@ -99,30 +107,27 @@ void testChokeGroupSilencesOpenConga()
     auto renderSequence = [](bool sendChokeSlap) {
         SamplerEngine engine;
         engine.loadEmbeddedSamples();
+        engine.applyPreset(KitPreset::SoloCongas, true);
         engine.prepare(44100.0, 512);
         MasterParams mp;
         mp.reverbMix = 0.0f;
         engine.setMasterParams(mp);
 
-        // Trigger Quinto Open (pad 0, choke group 1)
-        engine.triggerPad(0, 1.0f, 0);
+        engine.triggerPad(0, 1.0f, 0); // Quinto Open (choke group 1)
 
         juce::AudioBuffer<float> block(2, 512);
         juce::MidiBuffer emptyMidi;
         for (int b = 0; b < 4; ++b)
-            engine.process(block, emptyMidi, 512); // ~46 ms
+            engine.process(block, emptyMidi, 512);
 
         if (sendChokeSlap)
         {
-            // Trigger Quinto Slap (pad 1, choke group 1) with gain=-24dB or 0 decay? Wait: let's set pad 1 gain very low
-            // so we isolate how much of Quinto Open's tail remains!
-            auto pp = engine.getPadParams(1);
+            auto pp = engine.getPadParams(1); // Quinto Slap (choke group 1)
             pp.gainDb = -60.0f;
             engine.setPadParams(1, pp);
             engine.triggerPad(1, 0.5f, 0);
         }
 
-        // Advance 40 ms so choke fade (12ms) completes
         for (int b = 0; b < 4; ++b)
             engine.process(block, emptyMidi, 512);
 
@@ -137,7 +142,7 @@ void testChokeGroupSilencesOpenConga()
               << ", chokedRms=" << chokedTailRms << ").\n";
 }
 
-void testGrooveSequencerPlayback()
+void testGrooveSequencerAllPresets()
 {
     SamplerEngine engine;
     engine.loadEmbeddedSamples();
@@ -145,32 +150,39 @@ void testGrooveSequencerPlayback()
 
     GrooveSequencer seq;
     seq.prepare(44100.0);
-    seq.setPattern(GroovePattern::MamboTimbal);
     seq.setBpm(180.0);
     seq.setPlaying(true);
 
-    double totalRms = 0.0;
-    juce::AudioBuffer<float> block(2, 512);
-    juce::MidiBuffer midi;
-    for (int b = 0; b < 172; ++b) // ~2 seconds
+    for (int pIdx = 0; pIdx < kNumPresets; ++pIdx)
     {
-        seq.process(engine, 512);
-        engine.process(block, midi, 512);
-        totalRms += computeRms(block);
+        const auto preset = static_cast<KitPreset>(pIdx);
+        engine.applyPreset(preset, true);
+        seq.setKitPreset(preset);
+        seq.reset();
+
+        double totalRms = 0.0;
+        juce::AudioBuffer<float> block(2, 512);
+        juce::MidiBuffer midi;
+        for (int b = 0; b < 90; ++b) // ~1 second
+        {
+            seq.process(engine, 512);
+            engine.process(block, midi, 512);
+            totalRms += computeRms(block);
+        }
+        assert(totalRms > 0.5);
     }
 
-    assert(totalRms > 1.0);
-    std::cout << "[PASS] GrooveSequencer renders rhythmic salsa audio cleanly.\n";
+    std::cout << "[PASS] GrooveSequencer renders rhythmic grooves across all " << kNumPresets << " presets.\n";
 }
 
 } // namespace
 
 int main()
 {
-    testAllEmbeddedSamplesLoad();
-    testMidiMappingAndRendering();
+    testAllPresetsAndSamples();
+    testMidiMappingModes();
     testChokeGroupSilencesOpenConga();
-    testGrooveSequencerPlayback();
+    testGrooveSequencerAllPresets();
     std::cout << "ALL DON KEY SALSA PERC TESTS PASSED.\n";
     return 0;
 }

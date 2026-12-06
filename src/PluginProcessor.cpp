@@ -4,14 +4,21 @@
 namespace donkey
 {
 
-juce::String DonKeySalsaAudioProcessor::getPadParamId(const char* padId, const char* suffix)
+juce::String DonKeySalsaAudioProcessor::getPadParamId(int padIndex, const char* suffix)
 {
-    return juce::String("pad_") + padId + "_" + suffix;
+    return juce::String::formatted("pad_%02d_%s", padIndex, suffix);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout DonKeySalsaAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
+
+    juce::StringArray presetChoices;
+    for (const char* name : getPresetNames())
+        presetChoices.add(name);
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID("kit_preset", 1), "Kit Preset", presetChoices, 0));
 
     // Master parameters
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -46,33 +53,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeySalsaAudioProcessor::c
         juce::ParameterID("groove_bpm", 1), "Groove BPM",
         juce::NormalisableRange<float>(85.0f, 215.0f, 1.0f), 178.0f));
 
-    // Per-pad parameters
-    const auto defs = getDefaultPadDefinitions();
-    for (const auto& def : defs)
+    // Per-pad parameters (slot 0..19)
+    const auto defs = getPresetPadDefinitions(KitPreset::SalsaFullKit);
+    for (int i = 0; i < kNumTotalPads; ++i)
     {
+        const auto& def = defs[static_cast<size_t>(i)];
+        const juce::String prefix = "Pad " + juce::String(i + 1) + " ";
+
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID(getPadParamId(def.id, "gain"), 1),
-            juce::String(def.displayName) + " Gain",
+            juce::ParameterID(getPadParamId(i, "gain"), 1),
+            prefix + "Gain",
             juce::NormalisableRange<float>(-24.0f, 12.0f, 0.1f), def.defaultGainDb));
 
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID(getPadParamId(def.id, "pan"), 1),
-            juce::String(def.displayName) + " Pan",
+            juce::ParameterID(getPadParamId(i, "pan"), 1),
+            prefix + "Pan",
             juce::NormalisableRange<float>(-1.0f, 1.0f, 0.01f), def.defaultPan));
 
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID(getPadParamId(def.id, "tune"), 1),
-            juce::String(def.displayName) + " Tune",
+            juce::ParameterID(getPadParamId(i, "tune"), 1),
+            prefix + "Tune",
             juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), def.defaultPitchSemitones));
 
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID(getPadParamId(def.id, "decay"), 1),
-            juce::String(def.displayName) + " Decay",
+            juce::ParameterID(getPadParamId(i, "decay"), 1),
+            prefix + "Decay",
             juce::NormalisableRange<float>(0.08f, 1.0f, 0.01f), def.defaultDecay));
 
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID(getPadParamId(def.id, "rev"), 1),
-            juce::String(def.displayName) + " Reverb",
+            juce::ParameterID(getPadParamId(i, "rev"), 1),
+            prefix + "Reverb",
             juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), def.defaultReverbSend));
     }
 
@@ -82,14 +92,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeySalsaAudioProcessor::c
 DonKeySalsaAudioProcessor::DonKeySalsaAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "DON_KEY_SALSA_STATE", createParameterLayout()),
-      padDefs(getDefaultPadDefinitions())
+      apvts(*this, nullptr, "DON_KEY_SALSA_STATE", createParameterLayout())
 {
     samplerEngine.loadEmbeddedSamples();
 
     for (auto& trig : uiPadTriggers)
         trig.store(0.0f, std::memory_order_relaxed);
 
+    kitPresetPtr = apvts.getRawParameterValue("kit_preset");
     masterGainPtr = apvts.getRawParameterValue("master_gain");
     punchPtr = apvts.getRawParameterValue("punch");
     reverbMixPtr = apvts.getRawParameterValue("reverb_mix");
@@ -99,17 +109,94 @@ DonKeySalsaAudioProcessor::DonKeySalsaAudioProcessor()
     groovePatternPtr = apvts.getRawParameterValue("groove_pattern");
     grooveBpmPtr = apvts.getRawParameterValue("groove_bpm");
 
-    for (size_t i = 0; i < padDefs.size() && i < static_cast<size_t>(kNumTotalPads); ++i)
+    for (int i = 0; i < kNumTotalPads; ++i)
     {
-        const char* id = padDefs[i].id;
-        padParamPtrs[i].gain = apvts.getRawParameterValue(getPadParamId(id, "gain"));
-        padParamPtrs[i].pan = apvts.getRawParameterValue(getPadParamId(id, "pan"));
-        padParamPtrs[i].tune = apvts.getRawParameterValue(getPadParamId(id, "tune"));
-        padParamPtrs[i].decay = apvts.getRawParameterValue(getPadParamId(id, "decay"));
-        padParamPtrs[i].rev = apvts.getRawParameterValue(getPadParamId(id, "rev"));
+        padParamPtrs[static_cast<size_t>(i)].gain = apvts.getRawParameterValue(getPadParamId(i, "gain"));
+        padParamPtrs[static_cast<size_t>(i)].pan = apvts.getRawParameterValue(getPadParamId(i, "pan"));
+        padParamPtrs[static_cast<size_t>(i)].tune = apvts.getRawParameterValue(getPadParamId(i, "tune"));
+        padParamPtrs[static_cast<size_t>(i)].decay = apvts.getRawParameterValue(getPadParamId(i, "decay"));
+        padParamPtrs[static_cast<size_t>(i)].rev = apvts.getRawParameterValue(getPadParamId(i, "rev"));
     }
 
+    apvts.addParameterListener("kit_preset", this);
     syncParametersToEngine();
+}
+
+DonKeySalsaAudioProcessor::~DonKeySalsaAudioProcessor()
+{
+    apvts.removeParameterListener("kit_preset", this);
+}
+
+void DonKeySalsaAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
+{
+    if (parameterID == "kit_preset" && !suppressPresetListener)
+    {
+        const int idx = juce::jlimit(0, kNumPresets - 1, static_cast<int>(std::round(newValue)));
+        selectPreset(idx, true);
+    }
+}
+
+void DonKeySalsaAudioProcessor::setCurrentProgram(int index)
+{
+    selectPreset(index, true);
+}
+
+const juce::String DonKeySalsaAudioProcessor::getProgramName(int index)
+{
+    const auto names = getPresetNames();
+    if (index >= 0 && index < static_cast<int>(names.size()))
+        return names[static_cast<size_t>(index)];
+    return "1. Salsa Full Kit";
+}
+
+void DonKeySalsaAudioProcessor::applyPresetDefaultsToParams(const std::vector<PadDef>& defs)
+{
+    auto setParam = [this](const juce::String& paramId, float val) {
+        if (auto* param = apvts.getParameter(paramId))
+            param->setValueNotifyingHost(param->convertTo0to1(val));
+    };
+
+    for (int i = 0; i < kNumTotalPads && i < static_cast<int>(defs.size()); ++i)
+    {
+        const auto& def = defs[static_cast<size_t>(i)];
+        setParam(getPadParamId(i, "gain"), def.defaultGainDb);
+        setParam(getPadParamId(i, "pan"), def.defaultPan);
+        setParam(getPadParamId(i, "tune"), def.defaultPitchSemitones);
+        setParam(getPadParamId(i, "decay"), def.defaultDecay);
+        setParam(getPadParamId(i, "rev"), def.defaultReverbSend);
+    }
+}
+
+void DonKeySalsaAudioProcessor::selectPreset(int presetIndex, bool resetPadControls)
+{
+    const int idx = juce::jlimit(0, kNumPresets - 1, presetIndex);
+    const auto preset = static_cast<KitPreset>(idx);
+
+    activePresetIndex.store(idx, std::memory_order_relaxed);
+    samplerEngine.applyPreset(preset, resetPadControls);
+    grooveSequencer.setKitPreset(preset);
+
+    if (resetPadControls)
+    {
+        for (auto& path : customSamplePaths)
+            path.clear();
+
+        const auto defs = getPresetPadDefinitions(preset);
+        applyPresetDefaultsToParams(defs);
+    }
+
+    if (auto* presetParam = apvts.getParameter("kit_preset"))
+    {
+        const int currentParamVal = static_cast<int>(std::round(kitPresetPtr->load(std::memory_order_relaxed)));
+        if (currentParamVal != idx)
+        {
+            suppressPresetListener = true;
+            presetParam->setValueNotifyingHost(presetParam->convertTo0to1(static_cast<float>(idx)));
+            suppressPresetListener = false;
+        }
+    }
+
+    presetRevision.fetch_add(1, std::memory_order_relaxed);
 }
 
 void DonKeySalsaAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -157,6 +244,7 @@ void DonKeySalsaAudioProcessor::syncParametersToEngine()
 
     const int patIdx = juce::jlimit(0, 2, static_cast<int>(std::round(groovePatternPtr->load(std::memory_order_relaxed))));
     grooveSequencer.setPattern(static_cast<GroovePattern>(patIdx));
+    grooveSequencer.setKitPreset(static_cast<KitPreset>(activePresetIndex.load(std::memory_order_relaxed)));
     grooveSequencer.setBpm(static_cast<double>(grooveBpmPtr->load(std::memory_order_relaxed)));
     grooveSequencer.setPlaying(groovePlaying.load(std::memory_order_relaxed));
 }
@@ -171,7 +259,6 @@ void DonKeySalsaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
     syncParametersToEngine();
 
-    // Consume UI pad click triggers cleanly on the audio thread
     for (int i = 0; i < kNumTotalPads; ++i)
     {
         const float vel = uiPadTriggers[static_cast<size_t>(i)].exchange(0.0f, std::memory_order_relaxed);
@@ -211,16 +298,17 @@ void DonKeySalsaAudioProcessor::resetPadToDefault(int padIndex)
     samplerEngine.resetPadToDefaultSamples(padIndex);
     customSamplePaths[static_cast<size_t>(padIndex)].clear();
 
-    const auto& def = padDefs[static_cast<size_t>(padIndex)];
+    const auto defs = samplerEngine.getPadDefinitions();
+    const auto& def = defs[static_cast<size_t>(padIndex)];
     auto resetParam = [this](const juce::String& paramId, float defaultVal) {
         if (auto* param = apvts.getParameter(paramId))
             param->setValueNotifyingHost(param->convertTo0to1(defaultVal));
     };
-    resetParam(getPadParamId(def.id, "gain"), def.defaultGainDb);
-    resetParam(getPadParamId(def.id, "pan"), def.defaultPan);
-    resetParam(getPadParamId(def.id, "tune"), def.defaultPitchSemitones);
-    resetParam(getPadParamId(def.id, "decay"), def.defaultDecay);
-    resetParam(getPadParamId(def.id, "rev"), def.defaultReverbSend);
+    resetParam(getPadParamId(padIndex, "gain"), def.defaultGainDb);
+    resetParam(getPadParamId(padIndex, "pan"), def.defaultPan);
+    resetParam(getPadParamId(padIndex, "tune"), def.defaultPitchSemitones);
+    resetParam(getPadParamId(padIndex, "decay"), def.defaultDecay);
+    resetParam(getPadParamId(padIndex, "rev"), def.defaultReverbSend);
 }
 
 void DonKeySalsaAudioProcessor::resetAllPadsToDefaults()
@@ -252,7 +340,14 @@ void DonKeySalsaAudioProcessor::setStateInformation(const void* data, int sizeIn
         return;
 
     auto tree = juce::ValueTree::fromXml(*xmlState);
+
+    suppressPresetListener = true;
     apvts.replaceState(tree);
+    suppressPresetListener = false;
+
+    const int presetIdx = juce::jlimit(0, kNumPresets - 1,
+                                       static_cast<int>(std::round(kitPresetPtr->load(std::memory_order_relaxed))));
+    selectPreset(presetIdx, false);
 
     auto customNode = tree.getChildWithName("CustomSamples");
     for (int i = 0; i < kNumTotalPads; ++i)
@@ -276,6 +371,8 @@ void DonKeySalsaAudioProcessor::setStateInformation(const void* data, int sizeIn
             customSamplePaths[static_cast<size_t>(i)].clear();
         }
     }
+
+    presetRevision.fetch_add(1, std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* DonKeySalsaAudioProcessor::createEditor()

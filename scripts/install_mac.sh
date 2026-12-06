@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-URL="https://github.com/manueljcamargop/donkey-salsa-perc/releases/download/v1.0.0/DonKeySalsaPerc-macOS-Universal.zip"
+URL="https://github.com/manueljcamargop/donkey-salsa-perc/releases/latest/download/DonKeySalsaPerc-macOS-Universal.zip"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 

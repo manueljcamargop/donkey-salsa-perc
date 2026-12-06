@@ -17,13 +17,24 @@ Este proyecto se construye al 100% con librerías de código abierto y muestras 
 
 ## Características principales
 
+- **5 Presets de fábrica integrados** (seleccionables desde la cabecera o desde el menú de presets del DAW):
+  1. **Salsa Full Kit:** Set completo de salsa (Congas, Bongó, Timbales, Campanas, Clave, Güiro, Maracas y Jam Blocks).
+  2. **Solo Congas:** 20 variaciones exclusivas de Quinto, Conga y Tumba (Open, Slap, Hand Mute, Finger Mute, Heel/Bass y afinaciones graves/agudas).
+  3. **Solo Bongó:** 20 variaciones exclusivas de Bongó Macho y Hembra (Open, Muted, Slap, Roll/Redobles, Ghost y afinaciones).
+  4. **Solo Timbales:** 20 variaciones exclusivas de Timbal Macho 13", Hembra 14", Rimshots, Cáscaras y afinaciones secas/abiertas.
+  5. **Campanas y Menor:** Campana Mambo, Campana Bongó, Claves, Güiro Corto/Largo, Maracas y Jam Blocks.
 - **20 Pads interactivos de Salsa** (cuadrícula 4×4 + tira de percusión menor).
 - **Múltiples capas de velocidad y Round-Robin** (hasta 5 capas dinámicas y repetición alternada para que los repiques y el tumbao suenen naturales).
 - **Grupos de Muteo / Choke reales:** El *Quinto Slap*, *Conga Mute* y *Tumba Mute* apagan suavemente el sonido abierto del mismo tambor, igual que la mano del conguero.
-- **Reproductor de Groove Salsa integrado:** Botón `GROOVE` con patrones de **Tumbao Clásico (Clave 2-3 + Cáscara)**, **Mambo Timbal** y **Son Montuno**, con control de BPM (`85–215`).
+- **Reproductor de Groove Salsa inteligente:** Botón `GROOVE` que se adapta automáticamente al preset activo (Tumbao completo, solo Congas, Martillo de Bongó, Cáscara de Timbal o Campanas/Clave), con control de BPM (`85–215`).
 - **Inspector por Pad:** Afinación (`-12` a `+12` semitonos), Nivel (`dB`), Paneo estéreo, Decay, envío a Reverb y opción **Cargar WAV...** para usar tus propios samples `.wav`, `.aiff` o `.flac`.
 - **Bus Master:** Saturación analógica (*Punch*), filtro de brillo (*Tone*), Room Reverb estéreo y limitador suave de salida.
 - **Doble mapeo MIDI (Dual):** Funciona simultáneamente con controladores de pads (`C1–G2`, notas `36–55`) y con archivos MIDI estándar **GM Latin** (`56, 60–77`).
+
+### Instalación rápida en Mac (1 comando en Terminal)
+```bash
+curl -fsSL https://raw.githubusercontent.com/manueljcamargop/donkey-salsa-perc/main/scripts/install_mac.sh | bash
+```
 
 ---
 

@@ -17,6 +17,7 @@ public:
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
 
+    void setPadDefinition(const PadDef& def);
     void setSelected(bool shouldBeSelected);
     void triggerFlash(float intensity);
     void decayFlash();
@@ -55,6 +56,7 @@ public:
 
 private:
     void timerCallback() override;
+    void syncFromPresetRevision();
     void selectPad(int padIndex);
     void refreshInspectorInfo();
     void openCustomSampleChooser();
@@ -72,8 +74,11 @@ private:
     DonKeySalsaAudioProcessor& audioProcessor;
     SalsaLookAndFeel lookAndFeel;
     std::vector<PadDef> padDefs;
+    uint32_t lastPresetRevision = 0;
 
     // Header controls
+    juce::Label presetLabel;
+    juce::ComboBox presetCombo;
     juce::TextButton grooveButton { "GROOVE" };
     juce::ComboBox grooveCombo;
     juce::Slider bpmSlider;
@@ -82,6 +87,7 @@ private:
     juce::Label midiModeLabel;
     StereoMeterComponent outputMeter;
 
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> grooveAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bpmAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> midiModeAtt;

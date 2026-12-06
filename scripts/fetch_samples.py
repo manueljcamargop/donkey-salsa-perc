@@ -139,6 +139,37 @@ SAMPLES = [
     ("jamblock_hi_rr2.wav", VD_BASE + "Samples/perc/oh/woodblock/woodblock_hi_vl6_rr1.wav"),
     ("jamblock_lo_rr1.wav", VD_BASE + "Samples/perc/oh/woodblock/woodblock_lo_vl4_rr1.wav"),
     ("jamblock_lo_rr2.wav", VD_BASE + "Samples/perc/oh/woodblock/woodblock_lo_vl6_rr1.wav"),
+
+    # --- EXTRA CONGAS (Virtuosity Drums close mic for Solo Congas preset) ---
+    ("conga17_hm_v1_rr1.wav", VD_BASE + "Samples/perc/close/conga/Conga_17_HitHM1_1_70_rr1_Close.wav"),
+    ("conga17_hm_v1_rr2.wav", VD_BASE + "Samples/perc/close/conga/Conga_17_HitHM1_1_70_rr2_Close.wav"),
+    ("conga17_hm_v2_rr1.wav", VD_BASE + "Samples/perc/close/conga/Conga_17_HitHM1_71_127_rr1_Close.wav"),
+    ("conga17_hm_v2_rr2.wav", VD_BASE + "Samples/perc/close/conga/Conga_17_HitHM1_71_127_rr2_Close.wav"),
+
+    ("conga22_open_v1_rr1.wav", VD_BASE + "Samples/perc/close/conga/Conga_22_HitN_1_50_rr1_Close.wav"),
+    ("conga22_open_v2_rr1.wav", VD_BASE + "Samples/perc/close/conga/Conga_22_HitN_51_100_rr1_Close.wav"),
+    ("conga22_open_v3_rr1.wav", VD_BASE + "Samples/perc/close/conga/Conga_22_HitN_101_127_rr1_Close.wav"),
+
+    ("tumba24_open_v1_rr1.wav", VD_BASE + "Samples/perc/close/tumba/Tumba_24_HitN_1_40_rr1_Close.wav"),
+    ("tumba24_open_v2_rr1.wav", VD_BASE + "Samples/perc/close/tumba/Tumba_24_HitN_71_100_rr1_Close.wav"),
+    ("tumba24_open_v3_rr1.wav", VD_BASE + "Samples/perc/close/tumba/Tumba_24_HitN_101_127_rr1_Close.wav"),
+
+    # --- EXTRA BONGOS (VCSL Muted & Roll for Solo Bongo preset) ---
+    ("bongo_hi_mute_v1_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoH_HitMuted1_v1_rr1_Mid.wav"),
+    ("bongo_hi_mute_v2_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoH_HitMuted1_v2_rr1_Mid.wav"),
+    ("bongo_hi_mute_v3_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoH_HitMuted1_v3_rr1_Mid.wav"),
+    ("bongo_hi_roll_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoH_Roll_v2_rr1_Mid.wav"),
+    ("bongo_hi_roll_rr2.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoH_Roll_v3_rr1_Mid.wav"),
+
+    ("bongo_lo_mute_v1_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoL_HitMuted2_v1_rr1_Mid.wav"),
+    ("bongo_lo_mute_v2_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoL_HitMuted2_v2_rr1_Mid.wav"),
+    ("bongo_lo_mute_v3_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoL_HitMuted2_v3_rr1_Mid.wav"),
+    ("bongo_lo_roll_rr1.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoL_Roll_v2_rr1_Mid.wav"),
+    ("bongo_lo_roll_rr2.wav", VCSL_BASE + "Membranophones/Struck Membranophones/Bongos/BongoL_Roll_v3_rr1_Mid.wav"),
+
+    # --- EXTRA CAMPANA MUTED (VCSL) ---
+    ("campana_timbal_mute_v1.wav", VCSL_BASE + "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Muted_v2_rr1_Mid.wav"),
+    ("campana_timbal_mute_v2.wav", VCSL_BASE + "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Muted_v3_rr1_Mid.wav"),
 ]
 
 
