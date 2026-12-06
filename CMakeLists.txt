@@ -51,7 +51,7 @@ endif()
 
 juce_add_plugin(DonKeySalsaPerc
     COMPANY_NAME "Don Key Plugins"
-    COMPANY_WEBSITE "https://github.com/donkeyplugins/donkey-salsa-perc"
+    COMPANY_WEBSITE "https://github.com/manueljcamargop/donkey-salsa-perc"
     BUNDLE_ID "com.donkeyplugins.salsaperc"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
