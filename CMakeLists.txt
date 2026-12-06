@@ -7,7 +7,7 @@ if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
 endif()
 
-project(DonKeySalsaPerc VERSION 1.2.0 LANGUAGES C CXX)
+project(DonKeySalsaPerc VERSION 1.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ endif()
 
 set(DONKEY_BRANDING_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/don-key-icon-256.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/salsa-studio-bg.jpg"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/CREDITS.txt"
 )
 

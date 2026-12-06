@@ -79,6 +79,7 @@ private:
 
     // Header controls
     juce::Image brandLogo;
+    juce::Image studioBackground;
     juce::Label presetLabel;
     juce::ComboBox presetCombo;
     juce::TextButton grooveButton { "GROOVE" };

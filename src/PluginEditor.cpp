@@ -68,9 +68,11 @@ void SalsaPadComponent::paint(juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
     const auto accent = palette::getSectionColour(padDef.section);
 
-    auto bg = isMouseOver() ? palette::panelElevated.brighter(0.08f) : palette::panelElevated;
+    auto bg = isMouseOver() ? palette::panelElevated.brighter(0.10f) : palette::bgDark.brighter(0.05f);
+    const float fillAlpha = isMouseOver() ? 0.66f : 0.52f;
+    bg = bg.withAlpha(juce::jlimit(0.50f, 0.88f, fillAlpha + flashLevel * 0.34f));
     if (flashLevel > 0.01f)
-        bg = bg.interpolatedWith(accent, flashLevel * 0.48f);
+        bg = bg.interpolatedWith(accent.withAlpha(0.86f), flashLevel * 0.52f);
 
     g.setColour(bg);
     g.fillRoundedRectangle(bounds, 8.0f);
@@ -86,7 +88,7 @@ void SalsaPadComponent::paint(juce::Graphics& g)
     }
     else
     {
-        g.setColour(palette::borderSubtle.interpolatedWith(accent, flashLevel * 0.8f));
+        g.setColour(palette::borderSubtle.brighter(0.15f).interpolatedWith(accent, flashLevel * 0.8f).withAlpha(0.85f));
         g.drawRoundedRectangle(bounds, 8.0f, 1.2f);
     }
 
@@ -94,13 +96,13 @@ void SalsaPadComponent::paint(juce::Graphics& g)
     auto inner = bounds.reduced(8.0f, compact ? 5.0f : 8.0f);
 
     auto topRow = inner.removeFromTop(compact ? 14.0f : 16.0f);
-    g.setColour(palette::textMuted);
+    g.setColour(palette::textPrimary.withAlpha(0.68f));
     g.setFont(juce::Font(juce::FontOptions(compact ? 10.0f : 10.5f, juce::Font::bold)));
     g.drawText(padDef.noteLabel, topRow, juce::Justification::centredLeft, false);
 
     if (padDef.chokeGroup > 0)
     {
-        g.setColour(accent.withAlpha(0.85f));
+        g.setColour(accent.withAlpha(0.92f));
         g.drawText("M" + juce::String(padDef.chokeGroup), topRow, juce::Justification::centredRight, false);
     }
 
@@ -188,12 +190,18 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
 
     for (int i = 0; i < DonKeySamples::namedResourceListSize; ++i)
     {
-        if (juce::String(DonKeySamples::originalFilenames[i]) == "don-key-icon-256.png")
+        const juce::String origName(DonKeySamples::originalFilenames[i]);
+        if (origName == "don-key-icon-256.png")
         {
             int sz = 0;
             if (const char* data = DonKeySamples::getNamedResource(DonKeySamples::namedResourceList[i], sz))
                 brandLogo = juce::ImageCache::getFromMemory(data, static_cast<size_t>(sz));
-            break;
+        }
+        else if (origName == "salsa-studio-bg.jpg")
+        {
+            int sz = 0;
+            if (const char* data = DonKeySamples::getNamedResource(DonKeySamples::namedResourceList[i], sz))
+                studioBackground = juce::ImageCache::getFromMemory(data, static_cast<size_t>(sz));
         }
     }
 
@@ -466,8 +474,26 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     const auto bounds = getLocalBounds();
     auto header = bounds.withHeight(86);
 
-    juce::ColourGradient hdrGrad(palette::panelBg.brighter(0.06f), 0.0f, 0.0f,
-                                 palette::bgDark, 0.0f, static_cast<float>(header.getBottom()), false);
+    // Studio salsa instruments background across the main workspace
+    if (studioBackground.isValid())
+    {
+        auto bgArea = bounds.withTrimmedTop(header.getBottom()).withTrimmedBottom(24).toFloat();
+        g.setOpacity(0.86f);
+        g.drawImage(studioBackground, bgArea, juce::RectanglePlacement::fillDestination);
+        g.setOpacity(1.0f);
+
+        // Soft dark vignette so instruments glow warmly while pad & footer text stays crisp
+        g.setColour(palette::bgDark.withAlpha(0.26f));
+        g.fillRect(bgArea);
+
+        juce::ColourGradient edgeFade(palette::bgDark.withAlpha(0.55f), 0.0f, bgArea.getY(),
+                                      palette::bgDark.withAlpha(0.08f), 0.0f, bgArea.getCentreY(), false);
+        g.setGradientFill(edgeFade);
+        g.fillRect(bgArea.withHeight(44.0f));
+    }
+
+    juce::ColourGradient hdrGrad(palette::panelBg.brighter(0.06f).withAlpha(0.96f), 0.0f, 0.0f,
+                                 palette::bgDark.withAlpha(0.96f), 0.0f, static_cast<float>(header.getBottom()), false);
     g.setGradientFill(hdrGrad);
     g.fillRect(header);
     g.setColour(palette::borderSubtle);
@@ -490,7 +516,7 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("by Manuel Camargo  •  v" + juce::String(JucePlugin_VersionString),
                66, 34, 240, 16, juce::Justification::centredLeft, false);
 
-    // Right sidebar panel backgrounds
+    // Right sidebar panel backgrounds (higher opacity for crisp knob readability)
     const int sidebarW = 296;
     auto sidebar = getLocalBounds().withTrimmedTop(92).withTrimmedBottom(26).removeFromRight(sidebarW).reduced(10, 4);
     const int inspectorH = static_cast<int>(sidebar.getHeight() * 0.56f);
@@ -499,7 +525,7 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     auto masterBox = sidebar;
 
     auto drawPanel = [&](juce::Rectangle<int> area) {
-        g.setColour(palette::panelBg);
+        g.setColour(palette::panelBg.withAlpha(0.84f));
         g.fillRoundedRectangle(area.toFloat(), 10.0f);
         g.setColour(palette::borderSubtle);
         g.drawRoundedRectangle(area.toFloat(), 10.0f, 1.0f);
@@ -509,7 +535,9 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
 
     // Footer credit bar
     auto footer = getLocalBounds().removeFromBottom(24);
-    g.setColour(palette::textMuted.withAlpha(0.85f));
+    g.setColour(palette::bgDark.withAlpha(0.88f));
+    g.fillRect(footer);
+    g.setColour(palette::textMuted.withAlpha(0.90f));
     g.setFont(juce::Font(juce::FontOptions(10.5f)));
     g.drawText("© 2026 Manuel Camargo  •  Don-Key Plugins  •  Open Source GPLv3  •  Muestras CC0 (VCSL & Virtuosity Drums)",
                footer.reduced(14, 0), juce::Justification::centredLeft, false);
