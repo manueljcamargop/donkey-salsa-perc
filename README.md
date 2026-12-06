@@ -90,7 +90,8 @@ cp -R "build/DonKeySalsaPerc_artefacts/Release/AU/Don Key Salsa Perc.component" 
 
 ---
 
-## Licencia
+## Créditos y Licencia
 
-- Código del plugin: **GNU General Public License v3.0 (GPLv3)** — ver [LICENSE](LICENSE).
-- Muestras de audio incluidas: **CC0-1.0 (Dominio Público)** — ver [ASSETS_LICENSE.md](ASSETS_LICENSE.md).
+- **Autor:** © 2026 Manuel Camargo — **Don-Key Plugins**
+- **Código del plugin:** **GNU General Public License v3.0 (GPLv3)** — ver [LICENSE](LICENSE) y [CREDITS.txt](assets/branding/CREDITS.txt).
+- **Muestras de audio incluidas:** **CC0-1.0 (Dominio Público)** — ver [ASSETS_LICENSE.md](ASSETS_LICENSE.md).

@@ -7,7 +7,7 @@ if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
 endif()
 
-project(DonKeySalsaPerc VERSION 1.0.0 LANGUAGES C CXX)
+project(DonKeySalsaPerc VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,9 +37,14 @@ if(NOT DONKEY_SAMPLE_FILES)
     message(FATAL_ERROR "No WAV files found in assets/samples/. Run: python3 scripts/fetch_samples.py")
 endif()
 
+set(DONKEY_BRANDING_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/don-key-icon-256.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/CREDITS.txt"
+)
+
 juce_add_binary_data(DonKeySalsaSamples
     NAMESPACE DonKeySamples
-    SOURCES ${DONKEY_SAMPLE_FILES}
+    SOURCES ${DONKEY_SAMPLE_FILES} ${DONKEY_BRANDING_FILES}
 )
 set_target_properties(DonKeySalsaSamples PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
@@ -77,6 +82,8 @@ target_sources(DonKeySalsaPerc PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.h
     src/PluginEditor.cpp
+    src/AboutPanel.h
+    src/AboutPanel.cpp
     src/SalsaLookAndFeel.h
 )
 

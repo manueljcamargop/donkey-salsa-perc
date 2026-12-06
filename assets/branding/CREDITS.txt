@@ -1,0 +1,24 @@
+Instrumento virtual de percusión Salsa y Afro-Cubana: Congas (Quinto, Conga, Tumba), Bongó, Timbales, Cáscara, Campanas, Clave, Güiro, Maracas y Jam Blocks, con 5 presets de fábrica y reproductor de Groove Salsa.
+
+© 2026 Manuel Camargo — Don-Key Plugins.
+
+LICENCIA
+Don-Key Salsa Perc es software libre y gratuito: puedes usarlo, estudiarlo, modificarlo y compartirlo bajo los términos de la GNU General Public License, versión 3 (GPLv3). Quien distribuya el plugin o una versión modificada debe hacerlo con la misma licencia y entregando el código fuente.
+
+Se distribuye SIN NINGUNA GARANTÍA, ni siquiera la de comerciabilidad o idoneidad para un propósito particular.
+
+La música y los ritmos que hagas con Don-Key Salsa Perc son 100% tuyos y no quedan sujetos a esta licencia.
+
+Código fuente: https://github.com/manueljcamargop/donkey-salsa-perc
+
+SONIDOS (DOMINIO PÚBLICO — CC0-1.0)
+Todas las muestras incluidas son libres de regalías bajo licencia Creative Commons Zero (CC0-1.0):
+• Versilian Community Sample Library (VCSL) — Versilian Studios LLC (github.com/sgossner/VCSL): Quinto, Conga, Tumba (golpes abiertos y muteados), Bongó muteado/rolls, Campana de Bongó, Campana muteada, Cáscara y Rimshots.
+• Virtuosity Drums — Versilian Studios & Karoryfer Samples (github.com/sfzinstruments/virtuosity_drums): Timbal Macho 13", Timbal Hembra 14", Conga 17" Hand Mute, Conga 22", Tumba 24", Bongó Macho/Hembra, Campana Mambo, Claves, Güiro, Maracas/Shaker y Jam Blocks.
+
+COMPONENTES DE TERCEROS
+• JUCE 9 — © Raw Material Software Limited. Usado bajo licencia GPLv3 (juce.com).
+• VST3 SDK — © Steinberg Media Technologies GmbH. VST es una marca registrada de Steinberg Media Technologies GmbH.
+• Reverb estéreo implementada con juce::dsp::Reverb (basada en Freeverb, dominio público).
+
+Don-Key Salsa Perc no está afiliado a Steinberg, Raw Material Software, Versilian Studios ni Karoryfer Samples.

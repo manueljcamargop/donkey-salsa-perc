@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "BinaryData.h"
 #include <algorithm>
 
 namespace donkey
@@ -185,6 +186,17 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
 {
     setLookAndFeel(&lookAndFeel);
 
+    for (int i = 0; i < DonKeySamples::namedResourceListSize; ++i)
+    {
+        if (juce::String(DonKeySamples::originalFilenames[i]) == "don-key-icon-256.png")
+        {
+            int sz = 0;
+            if (const char* data = DonKeySamples::getNamedResource(DonKeySamples::namedResourceList[i], sz))
+                brandLogo = juce::ImageCache::getFromMemory(data, static_cast<size_t>(sz));
+            break;
+        }
+    }
+
     // Preset selector
     presetLabel.setText("PRESET", juce::dontSendNotification);
     presetLabel.setColour(juce::Label::textColourId, palette::brassGold);
@@ -240,6 +252,13 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
     addAndMakeVisible(midiModeLabel);
 
     addAndMakeVisible(outputMeter);
+
+    aboutButton.onClick = [this] {
+        aboutPanel.setBounds(getLocalBounds());
+        aboutPanel.toFront(true);
+        aboutPanel.setVisible(true);
+    };
+    addAndMakeVisible(aboutButton);
 
     // 20 Salsa Pads
     for (int i = 0; i < kNumTotalPads; ++i)
@@ -303,6 +322,8 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
 
     syncFromPresetRevision();
     selectPad(0);
+
+    addChildComponent(aboutPanel);
 
     setResizable(true, true);
     setResizeLimits(860, 580, 1280, 860);
@@ -453,24 +474,21 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawLine(0.0f, static_cast<float>(header.getBottom()),
                static_cast<float>(getWidth()), static_cast<float>(header.getBottom()), 1.0f);
 
-    // Brand Badge: DON KEY PLUGINS
-    auto badge = juce::Rectangle<float>(14.0f, 12.0f, 102.0f, 40.0f);
-    g.setColour(palette::brassGold);
-    g.fillRoundedRectangle(badge, 6.0f);
-    g.setColour(palette::bgDark);
-    g.setFont(juce::Font(juce::FontOptions(13.0f, juce::Font::bold)));
-    g.drawText("DON KEY", badge.withTrimmedBottom(13.0f), juce::Justification::centred, false);
-    g.setFont(juce::Font(juce::FontOptions(9.5f, juce::Font::bold)));
-    g.drawText("PLUGINS", badge.withTrimmedTop(19.0f), juce::Justification::centred, false);
+    // Official Don-Key burrito logo + Title + Author/Version
+    if (brandLogo.isValid())
+    {
+        g.drawImage(brandLogo, juce::Rectangle<float>(14.0f, 10.0f, 44.0f, 44.0f),
+                    juce::RectanglePlacement::centred);
+    }
 
-    // Plugin Title
     g.setColour(palette::textPrimary);
-    g.setFont(juce::Font(juce::FontOptions(20.0f, juce::Font::bold)));
-    g.drawText("SALSA PERC", 128, 12, 160, 24, juce::Justification::centredLeft, false);
+    g.setFont(juce::Font(juce::FontOptions(19.5f, juce::Font::bold)));
+    g.drawText("DON-KEY SALSA PERC", 66, 11, 240, 24, juce::Justification::centredLeft, false);
 
-    g.setColour(palette::textMuted);
-    g.setFont(juce::Font(juce::FontOptions(10.5f)));
-    g.drawText("Congas  •  Bongo  •  Timbales  •  Campana", 128, 36, 235, 16, juce::Justification::centredLeft, false);
+    g.setColour(palette::brassGold);
+    g.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+    g.drawText("by Manuel Camargo  •  v" + juce::String(JucePlugin_VersionString),
+               66, 34, 240, 16, juce::Justification::centredLeft, false);
 
     // Right sidebar panel backgrounds
     const int sidebarW = 296;
@@ -491,9 +509,9 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
 
     // Footer credit bar
     auto footer = getLocalBounds().removeFromBottom(24);
-    g.setColour(palette::textMuted.withAlpha(0.75f));
+    g.setColour(palette::textMuted.withAlpha(0.85f));
     g.setFont(juce::Font(juce::FontOptions(10.5f)));
-    g.drawText("Don Key Plugins  •  Open Source GPLv3  •  Muestras CC0 (VCSL & Virtuosity Drums)",
+    g.drawText("© 2026 Manuel Camargo  •  Don-Key Plugins  •  Open Source GPLv3  •  Muestras CC0 (VCSL & Virtuosity Drums)",
                footer.reduced(14, 0), juce::Justification::centredLeft, false);
 }
 
@@ -508,7 +526,7 @@ void DonKeySalsaAudioProcessorEditor::resized()
     auto botRow = header;
 
     // Top row: Brand/Title on left, Preset + MIDI + Meter on right
-    topRow.removeFromLeft(362);
+    topRow.removeFromLeft(316);
     outputMeter.setBounds(topRow.removeFromRight(76).reduced(0, 6));
     topRow.removeFromRight(10);
     midiModeCombo.setBounds(topRow.removeFromRight(130).reduced(0, 5));
@@ -518,7 +536,8 @@ void DonKeySalsaAudioProcessorEditor::resized()
     presetLabel.setBounds(topRow.removeFromLeft(54).reduced(0, 5));
     presetCombo.setBounds(topRow.reduced(0, 5));
 
-    // Second row: Groove audition bar
+    // Second row: Groove audition bar + Creditos button on right
+    aboutButton.setBounds(botRow.removeFromRight(84).reduced(0, 2));
     grooveButton.setBounds(botRow.removeFromLeft(82).reduced(0, 2));
     botRow.removeFromLeft(8);
     grooveCombo.setBounds(botRow.removeFromLeft(160).reduced(0, 2));
@@ -600,6 +619,8 @@ void DonKeySalsaAudioProcessorEditor::resized()
             extraW,
             extraStrip.getHeight());
     }
+
+    aboutPanel.setBounds(getLocalBounds());
 }
 
 } // namespace donkey

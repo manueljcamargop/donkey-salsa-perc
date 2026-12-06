@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AboutPanel.h"
 #include "PluginProcessor.h"
 #include "SalsaLookAndFeel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -77,6 +78,7 @@ private:
     uint32_t lastPresetRevision = 0;
 
     // Header controls
+    juce::Image brandLogo;
     juce::Label presetLabel;
     juce::ComboBox presetCombo;
     juce::TextButton grooveButton { "GROOVE" };
@@ -86,6 +88,7 @@ private:
     juce::ComboBox midiModeCombo;
     juce::Label midiModeLabel;
     StereoMeterComponent outputMeter;
+    juce::TextButton aboutButton { "Creditos" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> grooveAtt;
@@ -115,6 +118,8 @@ private:
     RotaryKnob masterToneKnob;
     RotaryKnob masterReverbMixKnob;
     RotaryKnob masterReverbSizeKnob;
+
+    AboutPanel aboutPanel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DonKeySalsaAudioProcessorEditor)
 };
