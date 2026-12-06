@@ -1,0 +1,73 @@
+name: Build Don Key Salsa Perc (macOS & Linux)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: macOS Universal (VST3 + AU + Standalone)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE FetchContent
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-9.0.6-macos-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure CMake (Universal arm64 + x86_64)
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
+
+      - name: Build VST3, AU, Standalone & Tests
+        run: cmake --build build --config Release -j 4
+
+      - name: Run Unit Tests
+        run: ctest --test-dir build --output-on-failure -C Release
+
+      - name: Package macOS Release Archive
+        run: |
+          mkdir -p dist/macOS
+          cp -R "build/DonKeySalsaPerc_artefacts/Release/VST3/Don Key Salsa Perc.vst3" dist/macOS/
+          cp -R "build/DonKeySalsaPerc_artefacts/Release/AU/Don Key Salsa Perc.component" dist/macOS/
+          cp -R "build/DonKeySalsaPerc_artefacts/Release/Standalone/Don Key Salsa Perc.app" dist/macOS/
+          cp LICENSE ASSETS_LICENSE.md README.md dist/macOS/
+          cd dist && zip -r DonKeySalsaPerc-macOS-Universal.zip macOS/
+
+      - name: Upload macOS Plugin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DonKeySalsaPerc-macOS-Universal
+          path: dist/DonKeySalsaPerc-macOS-Universal.zip
+
+  build-linux:
+    name: Linux (VST3 + Standalone + Tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install JUCE Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev libfreetype-dev libfontconfig1-dev \
+            libgl1-mesa-dev libcurl4-openssl-dev pkg-config
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3, Standalone & Tests
+        run: cmake --build build --config Release -j 4
+
+      - name: Run Unit Tests
+        run: ctest --test-dir build --output-on-failure
