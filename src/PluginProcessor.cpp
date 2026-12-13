@@ -45,14 +45,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout DonKeySalsaAudioProcessor::c
         juce::ParameterID("midi_mode", 1), "MIDI Mapping",
         juce::StringArray { "Dual (Pads + GM)", "Pads (C1-G2)", "GM Latin" }, 0));
 
-    params.push_back(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID("groove_pattern", 1), "Groove Salsa",
-        juce::StringArray { "Tumbao Clasico", "Mambo Timbal", "Son Montuno" }, 0));
-
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(
-        juce::ParameterID("groove_bpm", 1), "Groove BPM",
-        juce::NormalisableRange<float>(85.0f, 215.0f, 1.0f), 178.0f));
-
     // Per-pad parameters (slot 0..19)
     const auto defs = getPresetPadDefinitions(KitPreset::SalsaFullKit);
     for (int i = 0; i < kNumTotalPads; ++i)
@@ -106,8 +98,6 @@ DonKeySalsaAudioProcessor::DonKeySalsaAudioProcessor()
     reverbSizePtr = apvts.getRawParameterValue("reverb_size");
     tonePtr = apvts.getRawParameterValue("tone");
     midiModePtr = apvts.getRawParameterValue("midi_mode");
-    groovePatternPtr = apvts.getRawParameterValue("groove_pattern");
-    grooveBpmPtr = apvts.getRawParameterValue("groove_bpm");
 
     for (int i = 0; i < kNumTotalPads; ++i)
     {
@@ -174,7 +164,6 @@ void DonKeySalsaAudioProcessor::selectPreset(int presetIndex, bool resetPadContr
 
     activePresetIndex.store(idx, std::memory_order_relaxed);
     samplerEngine.applyPreset(preset, resetPadControls);
-    grooveSequencer.setKitPreset(preset);
 
     if (resetPadControls)
     {
@@ -202,14 +191,12 @@ void DonKeySalsaAudioProcessor::selectPreset(int presetIndex, bool resetPadContr
 void DonKeySalsaAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     samplerEngine.prepare(sampleRate, samplesPerBlock);
-    grooveSequencer.prepare(sampleRate);
     syncParametersToEngine();
 }
 
 void DonKeySalsaAudioProcessor::releaseResources()
 {
     samplerEngine.reset();
-    grooveSequencer.reset();
 }
 
 bool DonKeySalsaAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -241,12 +228,6 @@ void DonKeySalsaAudioProcessor::syncParametersToEngine()
         pp.reverbSend = ptrs.rev->load(std::memory_order_relaxed);
         samplerEngine.setPadParams(i, pp);
     }
-
-    const int patIdx = juce::jlimit(0, 2, static_cast<int>(std::round(groovePatternPtr->load(std::memory_order_relaxed))));
-    grooveSequencer.setPattern(static_cast<GroovePattern>(patIdx));
-    grooveSequencer.setKitPreset(static_cast<KitPreset>(activePresetIndex.load(std::memory_order_relaxed)));
-    grooveSequencer.setBpm(static_cast<double>(grooveBpmPtr->load(std::memory_order_relaxed)));
-    grooveSequencer.setPlaying(groovePlaying.load(std::memory_order_relaxed));
 }
 
 void DonKeySalsaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -266,7 +247,6 @@ void DonKeySalsaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
             samplerEngine.triggerPad(i, vel, 0);
     }
 
-    grooveSequencer.process(samplerEngine, numSamples);
     samplerEngine.process(buffer, midiMessages, numSamples);
 }
 
@@ -276,11 +256,6 @@ void DonKeySalsaAudioProcessor::triggerPadFromUI(int padIndex, float velocity01)
         return;
     uiPadTriggers[static_cast<size_t>(padIndex)].store(juce::jlimit(0.05f, 1.0f, velocity01),
                                                        std::memory_order_relaxed);
-}
-
-void DonKeySalsaAudioProcessor::setGroovePlaying(bool shouldPlay)
-{
-    groovePlaying.store(shouldPlay, std::memory_order_relaxed);
 }
 
 bool DonKeySalsaAudioProcessor::loadCustomSample(int padIndex, const juce::File& file, juce::String& errorOut)

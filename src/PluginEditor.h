@@ -82,18 +82,12 @@ private:
     juce::Image studioBackground;
     juce::Label presetLabel;
     juce::ComboBox presetCombo;
-    juce::TextButton grooveButton { "GROOVE" };
-    juce::ComboBox grooveCombo;
-    juce::Slider bpmSlider;
-    juce::Label bpmLabel;
     juce::ComboBox midiModeCombo;
     juce::Label midiModeLabel;
     StereoMeterComponent outputMeter;
     juce::TextButton aboutButton { "Creditos" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> presetAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> grooveAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bpmAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> midiModeAtt;
 
     // 20 Percussion Pads (16 main + 4 extra)

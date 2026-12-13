@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GrooveSequencer.h"
 #include "SamplerEngine.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
@@ -52,8 +51,6 @@ public:
     uint32_t getPresetRevision() const { return presetRevision.load(std::memory_order_relaxed); }
 
     void triggerPadFromUI(int padIndex, float velocity01);
-    void setGroovePlaying(bool shouldPlay);
-    bool isGroovePlaying() const { return groovePlaying.load(std::memory_order_relaxed); }
 
     bool loadCustomSample(int padIndex, const juce::File& file, juce::String& errorOut);
     void resetPadToDefault(int padIndex);
@@ -69,11 +66,9 @@ private:
 
     juce::AudioProcessorValueTreeState apvts;
     SamplerEngine samplerEngine;
-    GrooveSequencer grooveSequencer;
 
     std::array<std::atomic<float>, kNumTotalPads> uiPadTriggers;
     std::array<juce::String, kNumTotalPads> customSamplePaths;
-    std::atomic<bool> groovePlaying { false };
     std::atomic<int> activePresetIndex { 0 };
     std::atomic<uint32_t> presetRevision { 1 };
     bool suppressPresetListener = false;
@@ -95,8 +90,6 @@ private:
     std::atomic<float>* reverbSizePtr = nullptr;
     std::atomic<float>* tonePtr = nullptr;
     std::atomic<float>* midiModePtr = nullptr;
-    std::atomic<float>* groovePatternPtr = nullptr;
-    std::atomic<float>* grooveBpmPtr = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DonKeySalsaAudioProcessor)
 };

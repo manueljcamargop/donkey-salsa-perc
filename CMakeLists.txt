@@ -83,8 +83,6 @@ target_sources(DonKeySalsaPerc PRIVATE
     src/PadDefinitions.h
     src/SamplerEngine.h
     src/SamplerEngine.cpp
-    src/GrooveSequencer.h
-    src/GrooveSequencer.cpp
     src/PluginProcessor.h
     src/PluginProcessor.cpp
     src/PluginEditor.h
@@ -122,8 +120,6 @@ if(DONKEY_BUILD_TESTS)
         src/PadDefinitions.h
         src/SamplerEngine.h
         src/SamplerEngine.cpp
-        src/GrooveSequencer.h
-        src/GrooveSequencer.cpp
         tests/SamplerTests.cpp
     )
 
@@ -145,5 +141,5 @@ if(DONKEY_BUILD_TESTS)
     )
 
     enable_testing()
-    add_test(NAME SamplerAndGrooveTests COMMAND DonKeySalsaTests)
+    add_test(NAME SamplerTests COMMAND DonKeySalsaTests)
 endif()

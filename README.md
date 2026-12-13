@@ -26,7 +26,6 @@ Este proyecto se construye al 100% con librerías de código abierto y muestras 
 - **20 Pads interactivos de Salsa** (cuadrícula 4×4 + tira de percusión menor).
 - **Múltiples capas de velocidad y Round-Robin** (hasta 5 capas dinámicas y repetición alternada para que los repiques y el tumbao suenen naturales).
 - **Grupos de Muteo / Choke reales:** El *Quinto Slap*, *Conga Mute* y *Tumba Mute* apagan suavemente el sonido abierto del mismo tambor, igual que la mano del conguero.
-- **Reproductor de Groove Salsa inteligente:** Botón `GROOVE` que se adapta automáticamente al preset activo (Tumbao completo, solo Congas, Martillo de Bongó, Cáscara de Timbal o Campanas/Clave), con control de BPM (`85–215`).
 - **Inspector por Pad:** Afinación (`-12` a `+12` semitonos), Nivel (`dB`), Paneo estéreo, Decay, envío a Reverb y opción **Cargar WAV...** para usar tus propios samples `.wav`, `.aiff` o `.flac`.
 - **Bus Master:** Saturación analógica (*Punch*), filtro de brillo (*Tone*), Room Reverb estéreo y limitador suave de salida.
 - **Doble mapeo MIDI (Dual):** Funciona simultáneamente con controladores de pads (`C1–G2`, notas `36–55`) y con archivos MIDI estándar **GM Latin** (`56, 60–77`).

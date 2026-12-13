@@ -1,4 +1,3 @@
-#include "../src/GrooveSequencer.h"
 #include "../src/SamplerEngine.h"
 #include <cassert>
 #include <cmath>
@@ -142,39 +141,6 @@ void testChokeGroupSilencesOpenConga()
               << ", chokedRms=" << chokedTailRms << ").\n";
 }
 
-void testGrooveSequencerAllPresets()
-{
-    SamplerEngine engine;
-    engine.loadEmbeddedSamples();
-    engine.prepare(44100.0, 512);
-
-    GrooveSequencer seq;
-    seq.prepare(44100.0);
-    seq.setBpm(180.0);
-    seq.setPlaying(true);
-
-    for (int pIdx = 0; pIdx < kNumPresets; ++pIdx)
-    {
-        const auto preset = static_cast<KitPreset>(pIdx);
-        engine.applyPreset(preset, true);
-        seq.setKitPreset(preset);
-        seq.reset();
-
-        double totalRms = 0.0;
-        juce::AudioBuffer<float> block(2, 512);
-        juce::MidiBuffer midi;
-        for (int b = 0; b < 90; ++b) // ~1 second
-        {
-            seq.process(engine, 512);
-            engine.process(block, midi, 512);
-            totalRms += computeRms(block);
-        }
-        assert(totalRms > 0.5);
-    }
-
-    std::cout << "[PASS] GrooveSequencer renders rhythmic grooves across all " << kNumPresets << " presets.\n";
-}
-
 } // namespace
 
 int main()
@@ -182,7 +148,6 @@ int main()
     testAllPresetsAndSamples();
     testMidiMappingModes();
     testChokeGroupSilencesOpenConga();
-    testGrooveSequencerAllPresets();
     std::cout << "ALL DON KEY SALSA PERC TESTS PASSED.\n";
     return 0;
 }

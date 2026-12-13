@@ -220,35 +220,6 @@ DonKeySalsaAudioProcessorEditor::DonKeySalsaAudioProcessorEditor(DonKeySalsaAudi
     presetAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
         audioProcessor.getAPVTS(), "kit_preset", presetCombo);
 
-    // Groove controls
-    grooveButton.setClickingTogglesState(true);
-    grooveButton.setToggleState(audioProcessor.isGroovePlaying(), juce::dontSendNotification);
-    grooveButton.setColour(juce::TextButton::buttonOnColourId, palette::congaOrange);
-    grooveButton.setColour(juce::TextButton::textColourOnId, palette::textPrimary);
-    grooveButton.onClick = [this] {
-        const bool play = grooveButton.getToggleState();
-        audioProcessor.setGroovePlaying(play);
-        grooveButton.setButtonText(play ? "STOP" : "GROOVE");
-    };
-    grooveButton.setButtonText(audioProcessor.isGroovePlaying() ? "STOP" : "GROOVE");
-    addAndMakeVisible(grooveButton);
-
-    grooveCombo.addItemList({ "Tumbao Clasico", "Mambo Timbal", "Son Montuno" }, 1);
-    addAndMakeVisible(grooveCombo);
-    grooveAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
-        audioProcessor.getAPVTS(), "groove_pattern", grooveCombo);
-
-    bpmSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    bpmSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 44, 20);
-    addAndMakeVisible(bpmSlider);
-    bpmAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        audioProcessor.getAPVTS(), "groove_bpm", bpmSlider);
-
-    bpmLabel.setText("BPM", juce::dontSendNotification);
-    bpmLabel.setColour(juce::Label::textColourId, palette::textMuted);
-    bpmLabel.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
-    addAndMakeVisible(bpmLabel);
-
     midiModeCombo.addItemList({ "Dual (Pads + GM)", "Pads (C1-G2)", "GM Latin" }, 1);
     addAndMakeVisible(midiModeCombo);
     midiModeAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
@@ -359,10 +330,6 @@ void DonKeySalsaAudioProcessorEditor::syncFromPresetRevision()
             engine.hasCustomSample(i) ? engine.getCustomSampleName(i) : juce::String());
     }
 
-    const bool isFullKit = (audioProcessor.getActivePresetIndex() == static_cast<int>(KitPreset::SalsaFullKit));
-    grooveCombo.setEnabled(isFullKit);
-    grooveCombo.setAlpha(isFullKit ? 1.0f : 0.45f);
-
     refreshInspectorInfo();
 }
 
@@ -472,7 +439,7 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
     g.fillAll(palette::bgDark);
 
     const auto bounds = getLocalBounds();
-    auto header = bounds.withHeight(86);
+    auto header = bounds.withHeight(64);
 
     // Studio salsa instruments background across the main workspace
     if (studioBackground.isValid())
@@ -518,7 +485,7 @@ void DonKeySalsaAudioProcessorEditor::paint(juce::Graphics& g)
 
     // Right sidebar panel backgrounds (higher opacity for crisp knob readability)
     const int sidebarW = 296;
-    auto sidebar = getLocalBounds().withTrimmedTop(92).withTrimmedBottom(26).removeFromRight(sidebarW).reduced(10, 4);
+    auto sidebar = getLocalBounds().withTrimmedTop(70).withTrimmedBottom(26).removeFromRight(sidebarW).reduced(10, 4);
     const int inspectorH = static_cast<int>(sidebar.getHeight() * 0.56f);
     auto inspectorBox = sidebar.removeFromTop(inspectorH);
     sidebar.removeFromTop(8);
@@ -547,15 +514,14 @@ void DonKeySalsaAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
 
-    // 2-row clean header (86 px)
-    auto header = area.removeFromTop(86).reduced(12, 8);
-    auto topRow = header.removeFromTop(38);
-    header.removeFromTop(4);
-    auto botRow = header;
+    // Single-row clean header (64 px)
+    auto topRow = area.removeFromTop(64).reduced(12, 12);
 
-    // Top row: Brand/Title on left, Preset + MIDI + Meter on right
+    // Brand/Title on left, Preset + MIDI + Meter + Creditos on right
     topRow.removeFromLeft(316);
-    outputMeter.setBounds(topRow.removeFromRight(76).reduced(0, 6));
+    aboutButton.setBounds(topRow.removeFromRight(80).reduced(0, 5));
+    topRow.removeFromRight(8);
+    outputMeter.setBounds(topRow.removeFromRight(72).reduced(0, 6));
     topRow.removeFromRight(10);
     midiModeCombo.setBounds(topRow.removeFromRight(130).reduced(0, 5));
     midiModeLabel.setBounds(topRow.removeFromRight(34).reduced(0, 5));
@@ -563,15 +529,6 @@ void DonKeySalsaAudioProcessorEditor::resized()
 
     presetLabel.setBounds(topRow.removeFromLeft(54).reduced(0, 5));
     presetCombo.setBounds(topRow.reduced(0, 5));
-
-    // Second row: Groove audition bar + Creditos button on right
-    aboutButton.setBounds(botRow.removeFromRight(84).reduced(0, 2));
-    grooveButton.setBounds(botRow.removeFromLeft(82).reduced(0, 2));
-    botRow.removeFromLeft(8);
-    grooveCombo.setBounds(botRow.removeFromLeft(160).reduced(0, 2));
-    botRow.removeFromLeft(12);
-    bpmLabel.setBounds(botRow.removeFromLeft(32).reduced(0, 2));
-    bpmSlider.setBounds(botRow.removeFromLeft(170).reduced(0, 2));
 
     // Footer
     area.removeFromBottom(24);
